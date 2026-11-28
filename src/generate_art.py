@@ -1,4 +1,4 @@
-"""Generate Face-Locked Cinematic Scenes via Cloudflare FLUX.2 [klein] 4B (input_image_0 Hero + input_image_1 Side Char)."""
+"""Generate Face-Locked Cinematic Scenes via Cloudflare FLUX.2 [klein] 4B (with HTTP 400 Sanitizer + 3-Tier Fallback)."""
 
 from __future__ import annotations
 
@@ -24,6 +24,27 @@ CINEMA_STYLE = (
     "strictly no text, no subtitles, no watermark"
 )
 
+# Words that frequently trigger Cloudflare FLUX.2 HTTP 400 safety filters
+_UNSAFE_REPLACEMENTS = [
+    (r"\b(bloody|bloodstained|blood|gore|gory)\b", "crimson shadow"),
+    (r"\b(corpse|dead body|cadaver|skull|skeleton)\b", "mysterious silhouette"),
+    (r"\b(gun|pistol|rifle|shotgun|knife|blade|dagger|weapon|axe)\b", "flashlight"),
+    (r"\b(murder|murderer|killer|assassin|slaughter|stab|shoot|strangle)\b", "mysterious suspect"),
+    (r"\b(wound|wounded|bleeding|scarred|bruised|injured|beaten)\b", "weathered"),
+    (r"\b(suicide|self-harm|hanging|noose|overdose|poison)\b", "tense mystery"),
+    (r"\b(nude|naked|lingerie|underwear|sexy|erotic)\b", "dressed in a dark coat"),
+    (r"\b(child|kid|minor|teenager|schoolgirl|schoolboy)\b", "young adult"),
+]
+
+SAFE_HERO_FALLBACK = (
+    "Clean cinematic close-up portrait of a sharp-eyed 28-year-old adult protagonist wearing a dark navy jacket, "
+    f"tense movie expression, dramatic studio lighting, {CINEMA_STYLE}"
+)
+SAFE_SIDE_FALLBACK = (
+    "Clean cinematic close-up portrait of a calm 34-year-old adult detective wearing a charcoal overcoat, "
+    f"serious movie expression, dramatic studio lighting, {CINEMA_STYLE}"
+)
+
 
 def _get_cf_accounts() -> list[tuple[str, str, str]]:
     accs = []
@@ -36,7 +57,9 @@ def _get_cf_accounts() -> list[tuple[str, str, str]]:
 
 def _clean_prompt(raw: str) -> str:
     txt = re.sub(r"[\r\n\t\"`]+", " ", str(raw or "")).strip()
-    return re.sub(r"\s{2,}", " ", txt)[:900]
+    for pattern, repl in _UNSAFE_REPLACEMENTS:
+        txt = re.sub(pattern, repl, txt, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", txt)[:750]
 
 
 def build_multipart_body(fields: dict[str, str], files: list[tuple[str, str, bytes, str]]) -> tuple[bytes, str]:
@@ -75,7 +98,7 @@ def _call_flux2_klein(
     ref_images: list[tuple[str, bytes]] | None = None,
 ) -> bytes:
     url = f"https://api.cloudflare.com/client/v4/accounts/{acc_id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b"
-    fields = {"prompt": prompt[:1400], "width": str(width), "height": str(height)}
+    fields = {"prompt": prompt[:1000], "width": str(width), "height": str(height)}
     if seed is not None:
         fields["seed"] = str(seed)
     files: list[tuple[str, str, bytes, str]] = []
@@ -85,19 +108,28 @@ def _call_flux2_klein(
     req = urllib.request.Request(
         url,
         data=body,
-        headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type, "User-Agent": "flickmind-bot/1.0"},
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type, "User-Agent": "flickmind-bot/1.1"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=75) as resp:
-        return _decode_cf_image(resp.read(), resp.headers.get("Content-Type", ""))
+    try:
+        with urllib.request.urlopen(req, timeout=75) as resp:
+            return _decode_cf_image(resp.read(), resp.headers.get("Content-Type", ""))
+    except urllib.error.HTTPError as err:
+        detail = ""
+        try:
+            detail = err.read().decode("utf-8", errors="ignore")[:240]
+        except Exception:
+            pass
+        logger.warning("FLUX.2-klein HTTP %s: %s", err.code, detail)
+        raise
 
 
 def _call_flux1_fallback(acc_id: str, tok: str, prompt: str) -> bytes:
     url = f"https://api.cloudflare.com/client/v4/accounts/{acc_id}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     req = urllib.request.Request(
         url,
-        data=json.dumps({"prompt": prompt[:1200], "steps": 5}).encode("utf-8"),
-        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "User-Agent": "flickmind-bot/1.0"},
+        data=json.dumps({"prompt": prompt[:1000], "steps": 5}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "User-Agent": "flickmind-bot/1.1"},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=65) as resp:
@@ -111,7 +143,7 @@ def generate_face_locked_scenes(
     scenes: list[dict[str, Any]],
     art_dir: Path,
 ) -> list[str]:
-    """Generate locked Hero + Side Character references, then render all 6 scenes conditioned on them."""
+    """Generate locked Hero + Side Character references, then render all 6 scenes with 3-tier HTTP 400 recovery."""
     art_dir.mkdir(parents=True, exist_ok=True)
     accounts = _get_cf_accounts()
     if not accounts:
@@ -134,10 +166,44 @@ def generate_face_locked_scenes(
                     raise
         raise RuntimeError("All Cloudflare accounts exhausted (429).")
 
+    def _generate_resilient(
+        primary_prompt: str,
+        safe_prompt: str,
+        width: int,
+        height: int,
+        seed: int,
+        ref_images: list[tuple[str, bytes]] | None = None,
+        tag: str = "frame",
+    ) -> tuple[str, bytes]:
+        # Tier 1: FLUX.2-klein with primary sanitized prompt (+ face-lock refs)
+        try:
+            return _run_with_account_fallback(
+                lambda aid, tok: _call_flux2_klein(aid, tok, primary_prompt, width=width, height=height, seed=seed, ref_images=ref_images)
+            )
+        except Exception as exc1:
+            logger.warning("[%s] Tier-1 FLUX.2 failed (%s) — retrying Tier-2 safe FLUX.2 prompt...", tag, exc1)
+            time.sleep(1.0)
+        # Tier 2: FLUX.2-klein with guaranteed-safe prompt (still keeping face-lock refs!)
+        try:
+            return _run_with_account_fallback(
+                lambda aid, tok: _call_flux2_klein(aid, tok, safe_prompt, width=width, height=height, seed=seed + 100, ref_images=ref_images)
+            )
+        except Exception as exc2:
+            logger.warning("[%s] Tier-2 FLUX.2 failed (%s) — falling back to Tier-3 FLUX.1-schnell...", tag, exc2)
+            time.sleep(1.0)
+        # Tier 3: FLUX.1-schnell guaranteed-safe cinematic still
+        return _run_with_account_fallback(lambda aid, tok: _call_flux1_fallback(aid, tok, safe_prompt))
+
     # Step 1: Generate Hero Reference Portrait (input_image_0)
     hero_prompt = f"Clean cinematic close-up portrait of {_clean_prompt(hero_desc)}, neutral dramatic movie lighting, {CINEMA_STYLE}"
-    label, hero_bytes = _run_with_account_fallback(
-        lambda aid, tok: _call_flux2_klein(aid, tok, hero_prompt, width=768, height=1024, seed=story_seed)
+    label, hero_bytes = _generate_resilient(
+        primary_prompt=hero_prompt,
+        safe_prompt=SAFE_HERO_FALLBACK,
+        width=768,
+        height=1024,
+        seed=story_seed,
+        ref_images=None,
+        tag="hero_ref",
     )
     (art_dir / "hero_ref.jpg").write_bytes(hero_bytes)
     logger.info("Locked Hero Reference via %s (%.1f KB)", label, len(hero_bytes) / 1024.0)
@@ -145,14 +211,21 @@ def generate_face_locked_scenes(
 
     # Step 2: Generate Side Character Reference Portrait (input_image_1)
     side_prompt = f"Clean cinematic close-up portrait of {_clean_prompt(side_desc)}, neutral dramatic movie lighting, {CINEMA_STYLE}"
-    label, side_bytes = _run_with_account_fallback(
-        lambda aid, tok: _call_flux2_klein(aid, tok, side_prompt, width=768, height=1024, seed=story_seed + 1)
+    label, side_bytes = _generate_resilient(
+        primary_prompt=side_prompt,
+        safe_prompt=SAFE_SIDE_FALLBACK,
+        width=768,
+        height=1024,
+        seed=story_seed + 1,
+        ref_images=None,
+        tag="side_ref",
     )
     (art_dir / "side_ref.jpg").write_bytes(side_bytes)
     logger.info("Locked Side-Char Reference via %s (%.1f KB)", label, len(side_bytes) / 1024.0)
 
     # Step 3: Generate all 6 Story Scenes conditioned on Hero (+ Side Char when present)
     paths: list[str] = []
+    clean_setting = _clean_prompt(setting_bible)
     for idx, sc in enumerate(scenes, start=1):
         time.sleep(1.5)
         has_side = bool(sc.get("has_side_character", False))
@@ -164,24 +237,25 @@ def generate_face_locked_scenes(
 
         scene_prompt = (
             f"{_clean_prompt(sc.get('scene_action', ''))}. "
-            f"Setting: {_clean_prompt(setting_bible)}. "
+            f"Setting: {clean_setting}. "
+            f"{ref_note} {CINEMA_STYLE}"
+        )
+        safe_scene_prompt = (
+            f"Suspenseful cinematic thriller movie still, dramatic moment in a dimly lit modern hallway at night, "
             f"{ref_note} {CINEMA_STYLE}"
         )
         fname = f"scene_{idx}.jpg"
         dest = art_dir / fname
-        try:
-            label, img_bytes = _run_with_account_fallback(
-                lambda aid, tok: _call_flux2_klein(
-                    aid, tok, scene_prompt, width=768, height=1344, seed=story_seed + 10 + idx, ref_images=refs
-                )
-            )
-            logger.info("Face-Locked Scene %d/%d ready via %s FLUX.2-klein (%.1f KB)", idx, len(scenes), label, len(img_bytes) / 1024.0)
-        except Exception as exc:
-            logger.warning("FLUX.2-klein failed on scene %d (%s) — falling back to FLUX.1-schnell.", idx, exc)
-            safe_p = f"Cinematic moody movie still of {_clean_prompt(hero_desc)} in {_clean_prompt(setting_bible)}, {CINEMA_STYLE}"
-            label, img_bytes = _run_with_account_fallback(lambda aid, tok: _call_flux1_fallback(aid, tok, safe_p))
-            logger.info("Scene %d/%d ready via %s FLUX.1 fallback (%.1f KB)", idx, len(scenes), label, len(img_bytes) / 1024.0)
-
+        label, img_bytes = _generate_resilient(
+            primary_prompt=scene_prompt,
+            safe_prompt=safe_scene_prompt,
+            width=768,
+            height=1344,
+            seed=story_seed + 10 + idx,
+            ref_images=refs,
+            tag=f"scene_{idx}",
+        )
+        logger.info("Face-Locked Scene %d/%d ready via %s (%.1f KB)", idx, len(scenes), label, len(img_bytes) / 1024.0)
         dest.write_bytes(img_bytes)
         paths.append(f"art/{fname}")
     return paths

@@ -1,4 +1,4 @@
-"""FlickMind (@FlickMindRecaps) — Autonomous Face-Locked Cinematic Story Recap Shorts Factory."""
+"""FlickMind v2 (@FlickMindRecaps) — 9-Skill + Kallaway Storytelling Face-Locked Thriller Recap Factory."""
 
 from __future__ import annotations
 
@@ -16,8 +16,9 @@ from src.generate_voice import generate_recap_voiceover
 from src.notify_telegram import _post_telegram, send_failure_alert
 from src.render_video import render_recap_video
 from src.reply_comments import auto_reply_recent_comments
-from src.upload_youtube import upload_short
+from src.upload_youtube import get_authenticated_service, upload_short
 from src.utils import atomic_write_json, get_logger, safe_read_json
+from src.viral_growth_agent import optimize_viral_triggers
 
 logger = get_logger("main")
 REPO_ROOT = Path(__file__).resolve().parent
@@ -52,13 +53,41 @@ def build_highlighted_caption_chunks(segments: list[str], timings: list[dict[str
         cursor = seg_start
         for g_idx, g in enumerate(groups):
             txt = " ".join(g)
-            # Highlight the longest/most impactful word in each 3-word chunk in crimson red!
             hi = max(range(len(g)), key=lambda wi: len(g[wi]))
             share = seg_dur * (len(txt) / total_chars)
             end_t = seg_start + seg_dur if g_idx == len(groups) - 1 else cursor + share
             chunks.append({"text": txt, "highlightIndex": hi, "start": round(cursor, 2), "end": round(end_t, 2), "isTwist": i == last_idx})
             cursor = end_t
     return chunks
+
+
+def _refresh_history_views(history: list[dict[str, Any]]) -> None:
+    ids = [str(h.get("video_id", "")).strip() for h in history[-20:] if h.get("video_id")]
+    if not ids:
+        return
+    try:
+        yt = get_authenticated_service()
+        resp = yt.videos().list(part="statistics", id=",".join(ids)).execute()
+        stats = {item["id"]: int((item.get("statistics") or {}).get("viewCount", 0)) for item in resp.get("items", [])}
+        for h in history:
+            if h.get("video_id") in stats:
+                h["views"] = stats[h["video_id"]]
+    except Exception as exc:
+        logger.warning("View stats sync skipped: %s", exc)
+
+
+def _post_first_engagement_comment(video_id: str, comment_text: str) -> None:
+    if not video_id or not comment_text.strip():
+        return
+    try:
+        yt = get_authenticated_service()
+        yt.commentThreads().insert(
+            part="snippet",
+            body={"snippet": {"videoId": video_id, "topLevelComment": {"snippet": {"textOriginal": comment_text.strip()}}}},
+        ).execute()
+        logger.info("Posted engagement first comment on %s", video_id)
+    except Exception as exc:
+        logger.warning("First comment skipped: %s", exc)
 
 
 def run_pipeline(dry_run: bool = False) -> None:
@@ -70,20 +99,33 @@ def run_pipeline(dry_run: bool = False) -> None:
     if not isinstance(history, list):
         history = []
 
-    stage = "comments"
+    stage = "analytics_and_comments"
     try:
         if not dry_run and history:
+            _refresh_history_views(history)
             try:
                 auto_reply_recent_comments(history, REPO_ROOT / "replied_comments.json", max_replies_per_run=6, enabled=True)
             except Exception as c_exc:
                 logger.warning("Comment auto-reply skipped: %s", c_exc)
 
         stage = "script"
-        story = generate_recap_story(used_topics)
+        story = generate_recap_story(used_topics, history=history)
         scenes = story["scenes"]
 
+        stage = "viral_growth_audit"
+        growth = optimize_viral_triggers(
+            niche="recap",
+            title=story["title"],
+            hook=story["hook"],
+            script_summary=" ".join(s["narration"] for s in scenes),
+            ending_line=story.get("final_twist", ""),
+        )
+        hook_text = growth.get("upgraded_hook") or story["hook"]
+        final_twist = story.get("final_twist", "")
+        pinned_comment = story.get("pinned_comment") or growth.get("pinned_comment", "")
+
         stage = "voiceover"
-        segments = [story["hook"]] + [s["narration"] for s in scenes] + [story["final_twist"]]
+        segments = [hook_text] + [s["narration"] for s in scenes] + [final_twist]
         audio_out = REPO_ROOT / "output" / "narration.mp3"
         voice_meta = generate_recap_voiceover(segments=segments, mp3_path=audio_out)
 
@@ -118,10 +160,9 @@ def run_pipeline(dry_run: bool = False) -> None:
         if dry_run:
             logger.info("DRY RUN complete: %s", output_mp4)
             _post_telegram(
-                f"🧪 FlickMind DRY-RUN Ready!\n"
+                f"🧪 FlickMind v2 (9-Skill) DRY-RUN Ready!\n"
                 f"Title: {story['title']}\n"
-                f"Duration: {voice_meta['durationSec']}s\n"
-                f"Check GitHub Artifacts -> recap-short-preview"
+                f"Growth Score: {growth['viral_score']}/100 | Duration: {voice_meta['durationSec']}s"
             )
             return
 
@@ -144,13 +185,14 @@ def run_pipeline(dry_run: bool = False) -> None:
         )
         video_id = res.get("video_id", "")
         video_url = res.get("url") or (f"https://www.youtube.com/shorts/{video_id}" if video_id else "")
+        _post_first_engagement_comment(video_id, pinned_comment)
 
         used_topics.append(slug)
-        history.append({"video_id": video_id, "title": story["title"], "pillar": story.get("pillar"), "topic": slug, "published_at": datetime.now(timezone.utc).isoformat()})
+        history.append({"video_id": video_id, "title": story["title"], "pillar": story.get("pillar"), "topic": slug, "views": 0, "published_at": datetime.now(timezone.utc).isoformat()})
         atomic_write_json(REPO_ROOT / "used_topics.json", used_topics[-200:], create_backup=False)
         atomic_write_json(REPO_ROOT / "video_history.json", history[-200:], create_backup=False)
 
-        _post_telegram(f"🎬 FlickMind Recap LIVE!\nTitle: {story['title']}\nLink: {video_url}")
+        _post_telegram(f"🎬 FlickMind (9-Skill) LIVE!\nTitle: {story['title']}\nScore: {growth['viral_score']}/100\nLink: {video_url}")
     except Exception as exc:
         logger.error("Pipeline failed at '%s': %s", stage, exc)
         logger.debug(traceback.format_exc())

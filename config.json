@@ -1,0 +1,20 @@
+{
+  "channel_name": "FlickMind",
+  "brand_tag": "@FlickMindRecaps",
+  "language": "en-US",
+  "category_id": "24",
+  "scenes_per_short": 6,
+  "voice": "en-US-BrianMultilingualNeural",
+  "voice_rate": "+2%",
+  "voice_pitch": "+0Hz",
+  "bgm_volume": 0.16,
+  "unlisted_wait_minutes": 10,
+  "contains_synthetic_media": true,
+  "pillars": [
+    "delivery_mystery",
+    "locked_room_thriller",
+    "hidden_identity_drama",
+    "clever_revenge_twist",
+    "survival_mindgame"
+  ]
+}

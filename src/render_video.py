@@ -53,18 +53,53 @@ def build_thriller_pulse_bgm(duration: float, out_wav: Path, sr: int = 22050) ->
     return out_wav
 
 
-def _mix_audio(audio_path: Path, bgm_path: Path, mixed_audio: Path, duration_sec: float, bgm_volume: float, start_offset: float = 0.0) -> None:
+
+
+def build_cinema_cut_sfx(duration: float, cut_times: list[float], out_wav: Path, sr: int = 22050) -> Path:
+    """Skill #4 Pattern Interrupt: crisp subtle cinema whoosh on scene cuts."""
+    n = int((duration + 1.0) * sr)
+    buf = np.zeros(n, dtype=np.float32)
+    rng = np.random.default_rng(7)
+    w_len = int(0.22 * sr)
+    wt = np.linspace(0.0, 0.22, w_len, endpoint=False, dtype=np.float32)
+    env = np.sin(np.pi * wt / 0.22) ** 2
+    whoosh = np.convolve((0.45 * np.sin(2.0 * np.pi * (140.0 + 220.0 * wt / 0.22) * wt) + 0.16 * rng.normal(0.0, 1.0, w_len).astype(np.float32)) * env, np.ones(7, dtype=np.float32) / 7.0, mode="same")
+    for ct in cut_times:
+        if 0.5 < ct < duration - 0.5:
+            idx = int(max(0.0, ct - 0.08) * sr)
+            if idx + w_len < n:
+                buf[idx : idx + w_len] += whoosh
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes((np.clip(buf, -0.95, 0.95) * 32767).astype(np.int16).tobytes())
+    return out_wav
+
+
+def _mix_audio(audio_path: Path, bgm_path: Path, mixed_audio: Path, duration_sec: float, bgm_volume: float, start_offset: float = 0.0, sfx_path: Path | None = None) -> None:
     fade_out_start = max(0.5, round(duration_sec - 1.0, 2))
-    fc = (
-        f"[0:a]apad=pad_dur=0.8,asplit=2[vo][sc];"
-        f"[1:a]volume={bgm_volume},afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_start}:d=0.9[bg];"
-        f"[bg][sc]sidechaincompress=threshold=0.04:ratio=4:attack=25:release=250[bgd];"
-        f"[vo][bgd]amix=inputs=2:duration=first:normalize=0[aout]"
-    )
     cmd = ["ffmpeg", "-y", "-i", str(audio_path)]
     if start_offset > 0.0:
         cmd.extend(["-ss", f"{start_offset:.2f}"])
-    cmd.extend(["-stream_loop", "-1", "-i", str(bgm_path), "-filter_complex", fc, "-map", "[aout]", "-t", str(duration_sec), "-c:a", "libmp3lame", "-b:a", "192k", str(mixed_audio)])
+    cmd.extend(["-stream_loop", "-1", "-i", str(bgm_path)])
+    if sfx_path is not None:
+        cmd.extend(["-i", str(sfx_path)])
+        fc = (
+            f"[0:a]apad=pad_dur=0.8,asplit=2[vo][sc];"
+            f"[1:a]volume={bgm_volume},afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_start}:d=0.9[bg];"
+            f"[bg][sc]sidechaincompress=threshold=0.04:ratio=4:attack=25:release=250[bgd];"
+            f"[2:a]volume=0.20[sfx];"
+            f"[vo][bgd][sfx]amix=inputs=3:duration=first:normalize=0[aout]"
+        )
+    else:
+        fc = (
+            f"[0:a]apad=pad_dur=0.8,asplit=2[vo][sc];"
+            f"[1:a]volume={bgm_volume},afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_start}:d=0.9[bg];"
+            f"[bg][sc]sidechaincompress=threshold=0.04:ratio=4:attack=25:release=250[bgd];"
+            f"[vo][bgd]amix=inputs=2:duration=first:normalize=0[aout]"
+        )
+    cmd.extend(["-filter_complex", fc, "-map", "[aout]", "-t", str(duration_sec), "-c:a", "libmp3lame", "-b:a", "192k", str(mixed_audio)])
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -93,13 +128,16 @@ def render_recap_video(
     public_dir.mkdir(parents=True, exist_ok=True)
 
     mixed_audio = public_dir / "mixed_audio.mp3"
+    tmp_sfx = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+    tmp_sfx.close()
+    build_cinema_cut_sfx(duration_sec, [float(s.get("start", 0.0)) for s in scenes_payload[1:]], Path(tmp_sfx.name))
     custom_bgm = pick_bgm_track(repo_root / "bgm")
     mixed_ok = False
     if custom_bgm is not None:
         try:
             track_dur = _probe_audio_duration(custom_bgm)
             offset = round(random.uniform(8.0, track_dur - duration_sec - 5.0), 2) if track_dur > duration_sec + 18.0 else 0.0
-            _mix_audio(audio_path, custom_bgm, mixed_audio, duration_sec, min(bgm_volume, 0.15), offset)
+            _mix_audio(audio_path, custom_bgm, mixed_audio, duration_sec, min(bgm_volume, 0.15), offset, sfx_path=Path(tmp_sfx.name))
             mixed_ok = True
         except Exception as exc:
             logger.warning("Custom bgm/ mix failed (%s); falling back to thriller pulse.", exc)
@@ -109,10 +147,11 @@ def render_recap_video(
         tmp_bgm.close()
         try:
             build_thriller_pulse_bgm(duration_sec, Path(tmp_bgm.name))
-            _mix_audio(audio_path, Path(tmp_bgm.name), mixed_audio, duration_sec, bgm_volume, 0.0)
+            _mix_audio(audio_path, Path(tmp_bgm.name), mixed_audio, duration_sec, bgm_volume, 0.0, sfx_path=Path(tmp_sfx.name))
         finally:
             Path(tmp_bgm.name).unlink(missing_ok=True)
 
+    Path(tmp_sfx.name).unlink(missing_ok=True)
     props_file = remotion_dir / "render_props.json"
     atomic_write_json(
         props_file,

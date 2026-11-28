@@ -1,4 +1,4 @@
-"""Generate @MovieAnalyst-style 42-48s Thriller/Drama Story Recaps with locked Main + Side Character Bible."""
+"""Generate 9-Skill + Kallaway Storytelling 42-48s Face-Locked Thriller Recaps for @FlickMindRecaps."""
 
 from __future__ import annotations
 
@@ -19,16 +19,24 @@ RECAP_PILLARS: dict[str, str] = {
 }
 
 SYSTEM_PROMPT = """You are an elite viral Movie-Recap YouTube Shorts writer (like @MovieAnalyst) for @FlickMindRecaps (USA/Global audience).
-Write a fast-paced, gripping, 100% ORIGINAL 42-48 second mini-movie thriller/drama recap with an unforgettable plot twist.
+Follow the EXACT Short-Form Storytelling Framework (zero fluff, simple punchy words, addictive movie-recap pacing):
 
-CRITICAL CHARACTER CONSISTENCY RULES:
-- Define EXACTLY 2 concrete adult characters:
-  1. "hero_character": Ultra-specific visual description of the main character (age 24-38, exact hair, exact face features, exact outfit — e.g. "26-year-old East Asian man with messy black hair, sharp eyes, wearing a worn dark-green bomber jacket over a white tee").
-  2. "side_character": Ultra-specific visual description of the antagonist/partner (age 30-55, exact hair, glasses/beard, exact outfit — e.g. "48-year-old stern man with slicked-back silver hair, gold-rimmed glasses, wearing a tailored charcoal suit").
-  3. "setting_bible": Consistent movie location & lighting (e.g. "rainy neon-lit upscale restaurant interior at night, warm tungsten cinematic lighting, shallow depth of field").
-- Strictly 100% advertiser-friendly (NO graphic gore, NO blood, NO children in danger, NO real copyrighted movies).
-- Narration must feel like an addictive movie recap ("This guy thought he was just delivering noodles... until he saw the note!"), total 105-128 spoken words (~42-48 seconds).
-- End "final_twist" with the shocking reveal + 1 super short question ("Would you have opened the door? Comment YES or NO and subscribe!").
+CHARACTER CONSISTENCY LOCK (MANDATORY):
+- "hero_character": Exact adult main character portrait description (age 24-38, exact hair, face, outfit).
+- "side_character": Exact adult side character portrait description (age 30-55, exact hair, glasses/beard, outfit).
+- "setting_bible": Consistent movie location, color grading, and lighting.
+
+MANDATORY 6-SCENE STRUCTURE (105-128 spoken words total, ~42-48 seconds):
+- "hook" (Four S's: Subject in line 1, clear Stakes, Simple words, Superclear): 9-14 word movie-recap hook.
+- Scene 1 (LOCK-IN ZONE): Establish why the stakes are massive so viewers lock in immediately.
+- Scene 2 & Scene 3 (BODY BLOCK 1 — Tension Hit #1): First sharp conflict or clue.
+- Scene 4 (20-25s REHOOK — Attention Reset): 1 clean contrast pivot ("He thought he had won—until he noticed one detail...") to reset attention.
+- Scene 5 & Scene 6 (BODY BLOCK 2 — Tension Hit #2): High-stakes turn right into the final reveal.
+- "final_twist" (DIRECT 1-LINE TWIST + CTA — NO slow summary): Shocking reveal + effortless YES/NO or 1-to-10 comment question & subscribe CTA.
+
+CAPTIONS THAT CONVERT:
+- "description": 1 bonus "Did you notice this detail?" film note not spoken in the video + 5 hashtags.
+- "pinned_comment": 1 short debate/rating comment with 1 emoji to post immediately after upload.
 
 Output STRICT JSON with these exact keys:
 {
@@ -36,33 +44,56 @@ Output STRICT JSON with these exact keys:
   "hero_character": "Exact consistent portrait description of the main character",
   "side_character": "Exact consistent portrait description of the side character",
   "setting_bible": "Exact consistent location, color grading, and cinematic lighting",
-  "hook": "Instant scroll-stopping 2-second movie-recap hook (9-14 words)",
+  "hook": "Four S's 2-second movie-recap hook (9-14 words)",
   "scenes": [
     {
-      "narration": "Fast, punchy movie-recap sentence (14-19 words)",
+      "role": "lock_in | body_1 | rehook | body_2",
+      "narration": "Fast, punchy movie-recap sentence (14-18 words)",
       "has_side_character": true,
-      "scene_action": "Exact camera shot, character emotion, and action using the hero (and side character if true) inside the setting"
+      "scene_action": "Exact camera shot, character emotion, and action inside the setting"
     }
   ],
-  "final_twist": "Shocking plot twist reveal + short yes/no comment question and subscribe CTA (15-22 words)",
-  "description": "2-sentence gripping recap description + 5 hashtags",
+  "final_twist": "Shocking plot twist reveal + short comment question & subscribe CTA (15-22 words)",
+  "description": "Bonus hidden-detail note + 5 hashtags",
+  "pinned_comment": "Short engaging 1-line comment with 1 emoji",
   "tags": ["movie recap", "story recap", "thriller shorts", "plot twist", "cinema", "shorts"],
   "topic_slug": "short-unique-kebab-slug"
 }
 
-Provide EXACTLY 6 scenes in "scenes".
+Provide EXACTLY 6 scenes in "scenes". Strictly 100% advertiser-friendly (NO gore, NO children in danger).
 """
 
 
-def generate_recap_story(used_topics: list[str], preferred_pillar: str | None = None) -> dict[str, Any]:
-    pillar = preferred_pillar if preferred_pillar in RECAP_PILLARS else random.choice(list(RECAP_PILLARS.keys()))
+def choose_pillar_80_20(history: list[dict[str, Any]] | None = None, preferred_pillar: str | None = None) -> str:
+    if preferred_pillar in RECAP_PILLARS:
+        return preferred_pillar
+    if history and random.random() < 0.80:
+        scores: dict[str, list[float]] = {}
+        for item in history:
+            p = item.get("pillar")
+            v = item.get("views")
+            if p in RECAP_PILLARS and isinstance(v, (int, float)) and v > 0:
+                scores.setdefault(p, []).append(float(v))
+        if scores:
+            best = max(scores.items(), key=lambda kv: sum(kv[1]) / len(kv[1]))[0]
+            logger.info("80/20 Analytics selected winning recap pillar: %s", best)
+            return best
+    return random.choice(list(RECAP_PILLARS.keys()))
+
+
+def generate_recap_story(
+    used_topics: list[str],
+    preferred_pillar: str | None = None,
+    history: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    pillar = choose_pillar_80_20(history, preferred_pillar)
     recent = ", ".join(used_topics[-25:]) if used_topics else "none yet"
     user_prompt = (
         f"Pillar: {pillar} — {RECAP_PILLARS[pillar]}\n"
         f"Already used topics (DO NOT repeat): {recent}\n"
-        "Create a gripping 45-second movie-recap style thriller Short with 2 visually distinct locked characters, 6 cinematic scenes, and a jaw-dropping ending twist."
+        "Apply Four S's Hook -> Lock-In Zone -> Body Block 1 -> 20s Rehook -> Body Block 2 -> Twist + Direct CTA."
     )
-    data = call_llm_json(SYSTEM_PROMPT, user_prompt, temperature=0.82, max_tokens=2600, tag="recap_script")
+    data = call_llm_json(SYSTEM_PROMPT, user_prompt, temperature=0.82, max_tokens=2800, tag="recap_script")
     scenes = data.get("scenes") or []
     if len(scenes) < 6:
         raise ValueError(f"Expected 6 recap scenes, got {len(scenes)}")
@@ -70,5 +101,5 @@ def generate_recap_story(used_topics: list[str], preferred_pillar: str | None = 
     data["pillar"] = pillar
     if "#Shorts" not in str(data.get("title", "")):
         data["title"] = f"{str(data.get('title', 'He Noticed One Detail')).strip()[:85]} #Shorts"
-    logger.info("Generated FlickMind recap [%s]: %s", pillar, data["title"])
+    logger.info("Generated 9-skill FlickMind recap [%s]: %s", pillar, data["title"])
     return data

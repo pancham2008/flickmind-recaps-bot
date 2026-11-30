@@ -134,7 +134,7 @@ def run_pipeline(dry_run: bool = False) -> None:
         img_paths = generate_face_locked_scenes(
             hero_desc=story["hero_character"],
             side_desc=story["side_character"],
-            setting_bible=story["setting_bible"],
+            setting_bible=str(story.get("setting_bible") or story.get("setting") or "Moody dimly lit modern thriller location at night, cinematic film shadows").strip(),
             scenes=scenes,
             art_dir=art_dir,
         )

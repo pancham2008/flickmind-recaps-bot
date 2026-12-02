@@ -15,10 +15,9 @@ from src.utils import get_logger
 logger = get_logger("recap_voice")
 
 RECAP_VOICES = [
-    ("en-US-BrianMultilingualNeural", "+2%", "+0Hz"),
-    ("en-US-AndrewMultilingualNeural", "+2%", "+0Hz"),
+    ("en-US-SteffanNeural", "+3%", "+0Hz"),
     ("en-US-GuyNeural", "+2%", "+0Hz"),
-    ("en-US-ChristopherNeural", "+0%", "+0Hz"),
+    ("en-US-EricNeural", "+2%", "+0Hz"),
 ]
 
 

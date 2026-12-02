@@ -1,0 +1,17 @@
+{
+  "schema_version": "5.0.0-stage1",
+  "updated_utc": "2026-12-02T09:41:25Z",
+  "channel": "FlickMind",
+  "confidence": 0.5,
+  "confidence_reason": "very small sample (<3 videos)",
+  "latest_verdict": "NORMAL",
+  "latest_views": 42,
+  "avg_views": 68.0,
+  "winner_hooks": [],
+  "avoid_lessons": [],
+  "phase2_rules": [
+    "Open with 0-2.5s Four-S curiosity hook",
+    "Trigger visual punch-in at 3.0s and rehook at 20s",
+    "End with seamless loop or polarizing 1-line CTA"
+  ]
+}

@@ -34,6 +34,8 @@ export const RecapShort: React.FC<RecapProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const punchFrame = Math.round(fps * 3.0);
+  const punchBump = interpolate(frame, [punchFrame - 5, punchFrame, punchFrame + 12], [0, 0.045, 0.0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const t = frame / fps;
 
   // Zero-flash scene resolver
@@ -71,7 +73,7 @@ export const RecapShort: React.FC<RecapProps> = ({
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            transform: `scale(${scale}) translateX(${panX}px)`,
+            transform: `scale(${scale + punchBump}) translateX(${panX}px)`,
             filter: "contrast(1.08) saturate(1.05)",
           }}
         />

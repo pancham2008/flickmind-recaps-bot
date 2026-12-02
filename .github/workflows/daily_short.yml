@@ -1,9 +1,8 @@
 name: Daily FlickMind Face-Locked Recap Short (1/Day)
 
 on:
-  schedule:
-    # 15:30 UTC = 9:00 PM IST (staggered from Channels #1-#5) -> Unlisted 10m -> Public ~9:15 PM IST
-    - cron: "30 15 * * *"
+  # schedule:
+  #   - cron: '45 12 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

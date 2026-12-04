@@ -1,31 +1,31 @@
 {
   "schema_version": "6.0.0-radar-bridge",
-  "updated_utc": "2026-12-03T05:46:50Z",
+  "updated_utc": "2026-12-04T11:01:11Z",
   "channel": "FlickMind",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 16,
-  "avg_views": 113.0,
+  "latest_views": 29,
+  "avg_views": 145.0,
   "winner_hooks": [],
   "avoid_lessons": [],
   "radar_opportunity": {
     "niche_label": "Movie Recaps & Plot Twist Breakdowns",
-    "recommended_angle": "The Human Centipede 2 is Gross #horrorecaps",
+    "recommended_angle": "He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
     "top_outliers": [
       {
-        "title": "The Human Centipede 2 is Gross #horrorecaps",
-        "views": 22910,
-        "views_per_hour": 0.5,
-        "outlier_multiplier": 10.05,
-        "source_handle": "@MovieRecaps"
+        "title": "He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
+        "views": 493000,
+        "views_per_hour": 46.6,
+        "outlier_multiplier": 19.13,
+        "source_handle": "@StoryRecapped"
       },
       {
-        "title": "TEETH | Horror Recaps | Ep. 18",
-        "views": 8186,
-        "views_per_hour": 0.2,
-        "outlier_multiplier": 3.59,
-        "source_handle": "@MovieRecaps"
+        "title": "Actress Falls In Love W/ Her On Screen Dad But Gets Pregnant",
+        "views": 375601,
+        "views_per_hour": 38.6,
+        "outlier_multiplier": 14.58,
+        "source_handle": "@StoryRecapped"
       }
     ],
     "originality_rule": "NEVER copy competitor script or visuals — create a 100% original angle inspired by this niche demand."

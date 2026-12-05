@@ -1,12 +1,12 @@
 {
   "schema_version": "6.0.0-radar-bridge",
-  "updated_utc": "2026-12-04T11:01:11Z",
+  "updated_utc": "2026-12-05T11:00:57Z",
   "channel": "FlickMind",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 29,
-  "avg_views": 145.0,
+  "latest_views": 20,
+  "avg_views": 176.0,
   "winner_hooks": [],
   "avoid_lessons": [],
   "radar_opportunity": {
@@ -15,16 +15,16 @@
     "top_outliers": [
       {
         "title": "He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
-        "views": 493000,
-        "views_per_hour": 46.6,
-        "outlier_multiplier": 19.13,
+        "views": 493095,
+        "views_per_hour": 46.5,
+        "outlier_multiplier": 19.12,
         "source_handle": "@StoryRecapped"
       },
       {
         "title": "Actress Falls In Love W/ Her On Screen Dad But Gets Pregnant",
-        "views": 375601,
-        "views_per_hour": 38.6,
-        "outlier_multiplier": 14.58,
+        "views": 376217,
+        "views_per_hour": 38.5,
+        "outlier_multiplier": 14.59,
         "source_handle": "@StoryRecapped"
       }
     ],

@@ -1,34 +1,47 @@
 {
-  "schema_version": "6.0.0-radar-bridge",
-  "updated_utc": "2026-12-05T11:00:57Z",
+  "schema_version": "6.0.1-repetition-guard",
+  "updated_utc": "2026-12-06T11:00:57Z",
   "channel": "FlickMind",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 20,
-  "avg_views": 176.0,
+  "latest_views": 84,
+  "avg_views": 288.0,
   "winner_hooks": [],
-  "avoid_lessons": [],
+  "avoid_lessons": [
+    "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱; What If Poore Sun Ki Power Ek Hi Jagah Focus Ho Jaaye? ☀️💥 | patterns: one observation saves, observation saves him"
+  ],
   "radar_opportunity": {
     "niche_label": "Movie Recaps & Plot Twist Breakdowns",
-    "recommended_angle": "He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
+    "recommended_angle": "STRICT DO-NOT-REPEAT BAN (One Observation Saves Him 😱; What If Poore Sun Ki Power Ek Hi Jagah Focus Ho Jaaye? ☀️💥 | patterns: one observation save). He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
     "top_outliers": [
       {
         "title": "He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
-        "views": 493095,
-        "views_per_hour": 46.5,
-        "outlier_multiplier": 19.12,
+        "views": 493209,
+        "views_per_hour": 46.4,
+        "outlier_multiplier": 19.11,
         "source_handle": "@StoryRecapped"
       },
       {
         "title": "Actress Falls In Love W/ Her On Screen Dad But Gets Pregnant",
-        "views": 376217,
+        "views": 376757,
         "views_per_hour": 38.5,
-        "outlier_multiplier": 14.59,
+        "outlier_multiplier": 14.6,
         "source_handle": "@StoryRecapped"
       }
     ],
     "originality_rule": "NEVER copy competitor script or visuals — create a 100% original angle inspired by this niche demand."
+  },
+  "repetition_guard": {
+    "status": "CRITICAL",
+    "banned_titles": [
+      "One Observation Saves Him 😱",
+      "What If Poore Sun Ki Power Ek Hi Jagah Focus Ho Jaaye? ☀️💥"
+    ],
+    "avoid_patterns": [
+      "one observation saves",
+      "observation saves him"
+    ]
   },
   "phase2_rules": [
     "Open with 0-2.5s Four-S curiosity hook",

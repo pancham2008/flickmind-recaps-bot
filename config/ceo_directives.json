@@ -1,11 +1,11 @@
 {
   "schema_version": "6.0.1-repetition-guard",
-  "updated_utc": "2026-12-07T11:01:10Z",
+  "updated_utc": "2026-12-07T16:30:57Z",
   "channel": "FlickMind",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 60,
+  "latest_views": 7,
   "avg_views": 382.0,
   "winner_hooks": [],
   "avoid_lessons": [
@@ -14,24 +14,37 @@
   ],
   "radar_opportunity": {
     "niche_label": "Movie Recaps & Plot Twist Breakdowns",
-    "recommended_angle": "STRICT DO-NOT-REPEAT BAN (One Observation Saves Him 😱 | patterns: one observation saves, observation saves him). 😂Mr. BEAN FUNNY MOVIE RECAP VIDEO #usa #funny #usashorts #ytshorts #laugh #love #mrbean #shorts #yt",
+    "recommended_angle": "STRICT DO-NOT-REPEAT BAN (One Observation Saves Him 😱 | patterns: one observation saves, observation saves him). ¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
     "top_outliers": [
       {
-        "title": "😂Mr. BEAN FUNNY MOVIE RECAP VIDEO #usa #funny #usashorts #ytshorts #laugh #love #mrbean #shorts #yt",
-        "views": 1603616,
-        "views_per_hour": 11051.8,
-        "outlier_multiplier": 60.6,
-        "source_handle": "UCyQK0EzCwgd7t2-20mgsOmg"
+        "title": "¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
+        "views": 1039083,
+        "views_per_hour": 9171.1,
+        "outlier_multiplier": 35.35,
+        "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       },
       {
-        "title": "He Got Revenge On His Ex Girlfriend By Dating Her Step Mom",
-        "views": 493286,
-        "views_per_hour": 46.3,
-        "outlier_multiplier": 18.64,
-        "source_handle": "@StoryRecapped"
+        "title": "¡Arthur puede controlar a todas las criaturas del océano! #movie #recap #shorts",
+        "views": 598932,
+        "views_per_hour": 6806.0,
+        "outlier_multiplier": 20.37,
+        "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       }
     ],
     "originality_rule": "NEVER copy competitor script or visuals — create a 100% original angle inspired by this niche demand."
+  },
+  "packaging_rules": {
+    "mobile_title_max_chars": 42,
+    "banned_vague_words": [
+      "amazing",
+      "incredible",
+      "insane",
+      "crazy",
+      "ultimate",
+      "secret",
+      "mindblowing"
+    ],
+    "single_biggest_fix": "FORMAT: Repeated title/template — Auto-Ban active"
   },
   "repetition_guard": {
     "status": "CRITICAL",

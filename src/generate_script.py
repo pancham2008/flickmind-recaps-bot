@@ -10,6 +10,13 @@ from src.utils import get_logger
 
 logger = get_logger("recap_script")
 
+import re
+
+_BANNED_YESNO_RE = re.compile(r"(?:comment\s+)?(?:yes\s*(?:or|/|,)\s*no(?:\s+and\s+subscribe)?[?!.]*)", re.IGNORECASE)
+def _strip_yesno(text: str) -> str:
+    s = _BANNED_YESNO_RE.sub("", str(text or "")).strip()
+    return re.sub(r"\s{2,}", " ", s).strip(" ,")
+
 RECAP_PILLARS: dict[str, str] = {
     "delivery_mystery": "A night-shift delivery driver or courier notices a bizarre clue on a receipt or package that uncovers a gripping thriller twist.",
     "locked_room_thriller": "Two strangers trapped in an elevator, vault, or snowed-in cabin realize one of them is hiding a shocking secret.",
@@ -32,7 +39,7 @@ MANDATORY 6-SCENE STRUCTURE (105-128 spoken words total, ~42-48 seconds):
 - Scene 2 & Scene 3 (BODY BLOCK 1 — Tension Hit #1): First sharp conflict or clue.
 - Scene 4 (20-25s REHOOK — Attention Reset): 1 clean contrast pivot ("He thought he had won—until he noticed one detail...") to reset attention.
 - Scene 5 & Scene 6 (BODY BLOCK 2 — Tension Hit #2): High-stakes turn right into the final reveal.
-- "final_twist" (DIRECT 1-LINE TWIST + CTA — NO slow summary): Shocking reveal + effortless YES/NO or 1-to-10 comment question & subscribe CTA.
+- "final_twist" (DIRECT 1-LINE TWIST + CTA — NO slow summary): Shocking reveal + ONE sharp, story-specific question (STRICTLY NEVER say "yes or no" or "comment yes or no and subscribe").
 
 CAPTIONS THAT CONVERT:
 - "description": 1 bonus "Did you notice this detail?" film note not spoken in the video + 5 hashtags.
@@ -53,7 +60,7 @@ Output STRICT JSON with these exact keys:
       "scene_action": "Exact camera shot, character emotion, and action inside the setting"
     }
   ],
-  "final_twist": "Shocking plot twist reveal + short comment question & subscribe CTA (15-22 words)",
+  "final_twist": "Shocking plot twist reveal + genuine story-specific question, NO yes-or-no (15-22 words)",
   "description": "Bonus hidden-detail note + 5 hashtags",
   "pinned_comment": "Short engaging 1-line comment with 1 emoji",
   "tags": ["movie recap", "story recap", "thriller shorts", "plot twist", "cinema", "shorts"],

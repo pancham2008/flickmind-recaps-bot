@@ -1,8 +1,10 @@
 import React from "react";
-import { AbsoluteFill, Audio, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 export interface SceneItem {
   img: string;
+  video?: string;
+  vfxMode?: string;
   start: number;
   end: number;
 }
@@ -67,16 +69,39 @@ export const RecapShort: React.FC<RecapProps> = ({
     <AbsoluteFill style={{ backgroundColor: "#060608", fontFamily: "DejaVu Sans, sans-serif", overflow: "hidden" }}>
       <Audio src={staticFile(audioUrl)} />
       <AbsoluteFill style={{ opacity: cutFade }}>
-        <Img
-          src={staticFile(active.img)}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            transform: `scale(${scale + punchBump}) translateX(${panX}px)`,
-            filter: "contrast(1.08) saturate(1.05)",
-          }}
-        />
+        {active.video ? (
+          scenes.map((sc, idx) => {
+            if (!sc.video) return null;
+            const fromF = Math.max(0, Math.round(sc.start * fps));
+            const durF = Math.max(1, Math.round((sc.end - sc.start) * fps));
+            return (
+              <Sequence key={`ai-vid-${idx}`} from={fromF} durationInFrames={durF}>
+                <OffthreadVideo
+                  src={staticFile(sc.video)}
+                  muted
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    transform: `scale(${1.02 + punchBump})`,
+                    filter: "contrast(1.08) saturate(1.06)",
+                  }}
+                />
+              </Sequence>
+            );
+          })
+        ) : (
+          <Img
+            src={staticFile(active.img)}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              transform: `scale(${scale + punchBump}) translate(${panX + Math.sin(frame * 0.14) * 3.5}px, ${Math.cos(frame * 0.11) * 2.5}px)`,
+              filter: "contrast(1.10) saturate(1.06)",
+            }}
+          />
+        )}
       </AbsoluteFill>
 
       {/* Subtle Cinema Top/Bottom Vignette */}

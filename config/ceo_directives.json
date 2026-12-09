@@ -1,12 +1,12 @@
 {
   "schema_version": "6.0.1-repetition-guard",
-  "updated_utc": "2026-12-08T11:01:01Z",
+  "updated_utc": "2026-12-09T11:01:12Z",
   "channel": "FlickMind",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 69,
-  "avg_views": 403.0,
+  "latest_views": 36,
+  "avg_views": 498.0,
   "winner_hooks": [],
   "avoid_lessons": [
     "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱; What If Poore Sun Ki Power Ek Hi Jagah Focus Ho Jaaye? ☀️💥 | patterns: one observation saves, observation saves him",
@@ -18,16 +18,16 @@
     "top_outliers": [
       {
         "title": "¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
-        "views": 1043366,
-        "views_per_hour": 7916.3,
-        "outlier_multiplier": 29.93,
+        "views": 1048029,
+        "views_per_hour": 6726.8,
+        "outlier_multiplier": 35.9,
         "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       },
       {
         "title": "¡Venom escapa fácilmente con Eddie de la persecución! #movie #recap #shorts",
-        "views": 631648,
-        "views_per_hour": 7684.3,
-        "outlier_multiplier": 18.12,
+        "views": 692423,
+        "views_per_hour": 6520.0,
+        "outlier_multiplier": 23.72,
         "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       }
     ],

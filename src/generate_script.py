@@ -1,45 +1,46 @@
-"""Generate 9-Skill + Kallaway Storytelling 42-48s Face-Locked Thriller Recaps for @FlickMindRecaps."""
+"""Generate v3 Anti-Repetition & Anti-AI-Slop Face-Locked Thriller Recaps for @FlickMindRecaps."""
 
 from __future__ import annotations
 
 import random
 from typing import Any
 
+from src.anti_repetition import HARD_COOLDOWN_TERMS, sanitize_title
 from src.llm_router import call_llm_json
 from src.utils import get_logger
 
 logger = get_logger("recap_script")
 
-import re
-
-_BANNED_YESNO_RE = re.compile(r"(?:comment\s+)?(?:yes\s*(?:or|/|,)\s*no(?:\s+and\s+subscribe)?[?!.]*)", re.IGNORECASE)
-def _strip_yesno(text: str) -> str:
-    s = _BANNED_YESNO_RE.sub("", str(text or "")).strip()
-    return re.sub(r"\s{2,}", " ", s).strip(" ,")
-
 RECAP_PILLARS: dict[str, str] = {
-    "delivery_mystery": "A night-shift delivery driver or courier notices a bizarre clue on a receipt or package that uncovers a gripping thriller twist.",
-    "locked_room_thriller": "Two strangers trapped in an elevator, vault, or snowed-in cabin realize one of them is hiding a shocking secret.",
-    "hidden_identity_drama": "An underestimated waiter, janitor, or quiet passenger turns out to be the exact person the arrogant villain fears most.",
-    "clever_revenge_twist": "A calm, brilliant protagonist outsmarts a greedy boss, landlord, or scammer using one tiny unnoticed detail.",
-    "survival_mindgame": "A high-stakes 60-second psychological test or interview where only one clever observation saves the hero.",
+    "delivery_mystery": "A night-shift courier, antique appraiser, or hotel concierge spots a bizarre discrepancy on a manifest, keycard, or parcel that unravels a high-stakes conspiracy.",
+    "locked_room_thriller": "Two strangers trapped in a stalled mountain cable car, bank vault, or overnight sleeper train realize one of them engineered the lockdown.",
+    "hidden_identity_drama": "An underestimated translator, auction bidder, or quiet train passenger turns out to be the exact investigator or witness the arrogant antagonist tried to erase.",
+    "clever_revenge_twist": "A calm, methodical protagonist outsmarts a corrupt art dealer, corporate fraudster, or landlord using an airtight legal or physical trap.",
+    "survival_mindgame": "A high-stakes timed negotiation, rigged auction, or psychological wager where the protagonist flips the rules in the final 10 seconds using a concrete physical prop.",
 }
 
-SYSTEM_PROMPT = """You are an elite viral Movie-Recap YouTube Shorts writer (like @MovieAnalyst) for @FlickMindRecaps (USA/Global audience).
+SYSTEM_PROMPT = """You are an elite viral Movie-Recap YouTube Shorts writer for @FlickMindRecaps (USA/Global audience).
 Follow the EXACT Short-Form Storytelling Framework (zero fluff, simple punchy words, addictive movie-recap pacing):
 
+HUMAN AUTHORSHIP & ANTI-AI-SLOP RULES (MANDATORY):
+- Ground the plot in ONE concrete physical prop or verifiable detail (e.g., a mismatched serial number, a cold teacup, a delayed elevator chime, an inverted timestamp, a forged signature).
+- NEVER reuse generic titles like "One Observation Saves Him", "One Clue Saves Him", or "He Noticed One Detail". Every title must name the SPECIFIC concrete twist or setting.
+- NEVER use lazy boilerplate transitions like "He thought he had won—until he noticed one detail...". Use specific plot actions instead.
+- STRICTLY match the assigned LEAD & SIDE CHARACTER casting briefs provided in the user prompt so every video features a fresh, distinct cast and wardrobe.
+- NEVER include raw snake_case identifiers in the title or narration.
+
 CHARACTER CONSISTENCY LOCK (MANDATORY):
-- "hero_character": Exact adult main character portrait description (age 24-38, exact hair, face, outfit).
-- "side_character": Exact adult side character portrait description (age 30-55, exact hair, glasses/beard, outfit).
-- "setting_bible": Consistent movie location, color grading, and lighting.
+- "hero_character": Exact adult main character portrait description matching the assigned lead brief.
+- "side_character": Exact adult side character portrait description matching the assigned side brief.
+- "setting_bible": Consistent movie location, time of day, and physical props (vary settings — sunlit museum, luxury train, auction hall, rainy ferry, rooftop conservatory, etc.; AVOID generic dark interrogation rooms).
 
 MANDATORY 6-SCENE STRUCTURE (105-128 spoken words total, ~42-48 seconds):
 - "hook" (Four S's: Subject in line 1, clear Stakes, Simple words, Superclear): 9-14 word movie-recap hook.
 - Scene 1 (LOCK-IN ZONE): Establish why the stakes are massive so viewers lock in immediately.
-- Scene 2 & Scene 3 (BODY BLOCK 1 — Tension Hit #1): First sharp conflict or clue.
-- Scene 4 (20-25s REHOOK — Attention Reset): 1 clean contrast pivot ("He thought he had won—until he noticed one detail...") to reset attention.
+- Scene 2 & Scene 3 (BODY BLOCK 1 — Tension Hit #1): First sharp conflict or physical clue.
+- Scene 4 (20-25s REHOOK — Attention Reset): Sharp concrete plot reversal introducing the hidden proof.
 - Scene 5 & Scene 6 (BODY BLOCK 2 — Tension Hit #2): High-stakes turn right into the final reveal.
-- "final_twist" (DIRECT 1-LINE TWIST + CTA — NO slow summary): Shocking reveal + ONE sharp, story-specific question (STRICTLY NEVER say "yes or no" or "comment yes or no and subscribe").
+- "final_twist" (DIRECT 1-LINE TWIST + CTA — NO slow summary): Shocking reveal + effortless YES/NO or 1-to-10 comment question & subscribe CTA.
 
 CAPTIONS THAT CONVERT:
 - "description": 1 bonus "Did you notice this detail?" film note not spoken in the video + 5 hashtags.
@@ -47,20 +48,20 @@ CAPTIONS THAT CONVERT:
 
 Output STRICT JSON with these exact keys:
 {
-  "title": "Addictive movie-recap title under 56 chars + 1 emoji + #Shorts",
+  "title": "Specific curiosity-gap movie-recap title under 56 chars + 1 emoji + #Shorts",
   "hero_character": "Exact consistent portrait description of the main character",
   "side_character": "Exact consistent portrait description of the side character",
-  "setting_bible": "Exact consistent location, color grading, and cinematic lighting",
+  "setting_bible": "Exact consistent location, lighting, and physical environment",
   "hook": "Four S's 2-second movie-recap hook (9-14 words)",
   "scenes": [
     {
       "role": "lock_in | body_1 | rehook | body_2",
       "narration": "Fast, punchy movie-recap sentence (14-18 words)",
       "has_side_character": true,
-      "scene_action": "Exact camera shot, character emotion, and action inside the setting"
+      "scene_action": "Exact camera shot, character emotion, and physical action inside the setting"
     }
   ],
-  "final_twist": "Shocking plot twist reveal + genuine story-specific question, NO yes-or-no (15-22 words)",
+  "final_twist": "Shocking plot twist reveal + short comment question & subscribe CTA (15-22 words)",
   "description": "Bonus hidden-detail note + 5 hashtags",
   "pinned_comment": "Short engaging 1-line comment with 1 emoji",
   "tags": ["movie recap", "story recap", "thriller shorts", "plot twist", "cinema", "shorts"],
@@ -71,60 +72,91 @@ Provide EXACTLY 6 scenes in "scenes". Strictly 100% advertiser-friendly (NO gore
 """
 
 
-def choose_pillar_80_20(history: list[dict[str, Any]] | None = None, preferred_pillar: str | None = None) -> str:
-    if preferred_pillar in RECAP_PILLARS:
+def choose_pillar_rotated(
+    history: list[dict[str, Any]] | None = None,
+    preferred_pillar: str | None = None,
+    exclude_pillars: set[str] | None = None,
+) -> str:
+    """Balanced pillar rotation: NEVER repeats consecutive pillars and blocks single-pillar lock-in."""
+    all_pillars = list(RECAP_PILLARS.keys())
+    if preferred_pillar in RECAP_PILLARS and (not exclude_pillars or preferred_pillar not in exclude_pillars):
         return preferred_pillar
-    if history and random.random() < 0.80:
+
+    blocked = set(exclude_pillars or set())
+    recent_pillars: list[str] = []
+    if history:
+        for item in history[-4:]:
+            if isinstance(item, dict) and item.get("pillar") in RECAP_PILLARS:
+                recent_pillars.append(str(item["pillar"]))
+
+    if recent_pillars:
+        blocked.add(recent_pillars[-1])
+    for p in all_pillars:
+        if recent_pillars.count(p) >= 2:
+            blocked.add(p)
+
+    eligible = [p for p in all_pillars if p not in blocked]
+    if not eligible:
+        eligible = [p for p in all_pillars if not recent_pillars or p != recent_pillars[-1]] or all_pillars
+
+    if history and len(eligible) > 1 and random.random() < 0.60:
         scores: dict[str, list[float]] = {}
         for item in history:
             p = item.get("pillar")
             v = item.get("views")
-            if p in RECAP_PILLARS and isinstance(v, (int, float)) and v > 0:
-                scores.setdefault(p, []).append(float(v))
+            if p in eligible and isinstance(v, (int, float)) and v > 0:
+                scores.setdefault(str(p), []).append(float(v))
         if scores:
             best = max(scores.items(), key=lambda kv: sum(kv[1]) / len(kv[1]))[0]
-            logger.info("80/20 Analytics selected winning recap pillar: %s", best)
+            logger.info("Rotated analytics selected eligible recap pillar: %s (blocked=%s)", best, sorted(blocked))
             return best
-    return random.choice(list(RECAP_PILLARS.keys()))
+
+    non_recent = [p for p in eligible if p not in recent_pillars]
+    chosen = random.choice(non_recent or eligible)
+    logger.info("Rotated recap pillar selected: %s (blocked=%s)", chosen, sorted(blocked))
+    return chosen
 
 
-
-def get_ceo_radar_hint() -> str:
-    """Reads Master Empire CEO v6.0 directives & 8-Niche Competitor Radar angle (crash-safe)."""
-    try:
-        import json as _json
-        from pathlib import Path as _Path
-        p = _Path("config/ceo_directives.json")
-        if not p.exists():
-            return ""
-        d = _json.loads(p.read_text(encoding="utf-8"))
-        parts: list[str] = []
-        angle = str((d.get("radar_opportunity") or {}).get("recommended_angle") or "").strip()
-        if angle:
-            parts.append(f"TRENDING NICHE DEMAND (100% original fictional recap, NEVER copy): {angle}")
-        winners = [str(w) for w in (d.get("winner_hooks") or [])[-3:] if w]
-        if winners:
-            parts.append("PROVEN WINNER HOOKS TO EMULATE: " + " | ".join(winners))
-        avoids = [str(a) for a in (d.get("avoid_lessons") or [])[-3:] if a]
-        if avoids:
-            parts.append("AVOID: " + " | ".join(avoids))
-        return ("\n" + "\n".join(parts)) if parts else ""
-    except Exception:
-        return ""
+def choose_pillar_80_20(history: list[dict[str, Any]] | None = None, preferred_pillar: str | None = None) -> str:
+    """Backwards-compatible alias delegating to the anti-lock-in pillar rotator."""
+    return choose_pillar_rotated(history=history, preferred_pillar=preferred_pillar)
 
 
 def generate_recap_story(
     used_topics: list[str],
     preferred_pillar: str | None = None,
     history: list[dict[str, Any]] | None = None,
+    cast_archetype: dict[str, str] | None = None,
+    ceo_directives: dict[str, Any] | None = None,
+    banned_stories: list[str] | None = None,
+    exclude_pillars: set[str] | None = None,
 ) -> dict[str, Any]:
-    pillar = choose_pillar_80_20(history, preferred_pillar)
+    pillar = choose_pillar_rotated(history=history, preferred_pillar=preferred_pillar, exclude_pillars=exclude_pillars)
     recent = ", ".join(used_topics[-25:]) if used_topics else "none yet"
+    ceo = ceo_directives or {}
+
+    extra_blocks: list[str] = [
+        f"HARD COOLDOWN — STRICTLY FORBIDDEN TITLES/TROPES: {', '.join(HARD_COOLDOWN_TERMS)}.",
+    ]
+    if cast_archetype:
+        extra_blocks.append(f"MANDATORY LEAD CASTING: {cast_archetype['lead_brief']}")
+        extra_blocks.append(f"MANDATORY SIDE CASTING: {cast_archetype['side_brief']}")
+    if banned_stories:
+        extra_blocks.append(f"REJECTED DRAFTS FROM THIS RUN (pick a COMPLETELY different plot): {'; '.join(banned_stories)}")
+    if ceo.get("banned_topics"):
+        extra_blocks.append(f"CEO BANNED TOPICS: {', '.join(str(x) for x in ceo['banned_topics'][:10])}")
+    if ceo.get("avoid_lessons"):
+        extra_blocks.append(f"CEO AVOID LESSONS: {', '.join(str(x) for x in ceo['avoid_lessons'][:6])}")
+    if ceo.get("winner_hooks"):
+        extra_blocks.append(f"CEO HIGH-RETENTION HOOK PATTERNS: {', '.join(str(x) for x in ceo['winner_hooks'][:4])}")
+    if ceo.get("radar_hint"):
+        extra_blocks.append(f"CEO OPPORTUNITY RADAR HINT: {ceo['radar_hint']}")
+
     user_prompt = (
         f"Pillar: {pillar} — {RECAP_PILLARS[pillar]}\n"
         f"Already used topics (DO NOT repeat): {recent}\n"
-        "Apply Four S's Hook -> Lock-In Zone -> Body Block 1 -> 20s Rehook -> Body Block 2 -> Twist + Direct CTA."
-        + get_ceo_radar_hint()
+        + "\n".join(extra_blocks)
+        + "\nApply Four S's Hook -> Lock-In Zone -> Body Block 1 -> 20s Concrete Reversal -> Body Block 2 -> Twist + Direct CTA."
     )
     data = call_llm_json(SYSTEM_PROMPT, user_prompt, temperature=0.82, max_tokens=2800, tag="recap_script")
     scenes = data.get("scenes") or []
@@ -132,7 +164,6 @@ def generate_recap_story(
         raise ValueError(f"Expected 6 recap scenes, got {len(scenes)}")
     data["scenes"] = scenes[:6]
     data["pillar"] = pillar
-    if "#Shorts" not in str(data.get("title", "")):
-        data["title"] = f"{str(data.get('title', 'He Noticed One Detail')).strip()[:85]} #Shorts"
-    logger.info("Generated 9-skill FlickMind recap [%s]: %s", pillar, data["title"])
+    data["title"] = sanitize_title(str(data.get("title", "")))
+    logger.info("Generated v3 anti-slop FlickMind recap [%s]: %s", pillar, data["title"])
     return data

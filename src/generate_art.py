@@ -1,4 +1,4 @@
-"""Generate Face-Locked Cinematic Scenes via Cloudflare FLUX.2 [klein] 4B (with HTTP 400 Sanitizer + 3-Tier Fallback)."""
+"""Generate Face-Locked Cinematic Scenes via Cloudflare FLUX.2 [klein] 4B with rotating cinema styles & 3-account failover."""
 
 from __future__ import annotations
 
@@ -37,21 +37,23 @@ _UNSAFE_REPLACEMENTS = [
 ]
 
 SAFE_HERO_FALLBACK = (
-    "Clean cinematic close-up portrait of a sharp-eyed 28-year-old adult protagonist wearing a dark navy jacket, "
-    f"tense movie expression, dramatic studio lighting, {CINEMA_STYLE}"
+    "Clean cinematic close-up portrait of a composed 32-year-old protagonist in a tailored trench coat, "
+    "alert cinema expression, natural film lighting"
 )
 SAFE_SIDE_FALLBACK = (
-    "Clean cinematic close-up portrait of a calm 34-year-old adult detective wearing a charcoal overcoat, "
-    f"serious movie expression, dramatic studio lighting, {CINEMA_STYLE}"
+    "Clean cinematic close-up portrait of a sharp 45-year-old investigator in a tweed blazer and glasses, "
+    "serious movie expression, natural film lighting"
 )
 
 
 def _get_cf_accounts() -> list[tuple[str, str, str]]:
-    accs = []
+    accs: list[tuple[str, str, str]] = []
     if os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.environ.get("CLOUDFLARE_API_TOKEN", "").strip():
         accs.append(("CF#1", os.environ["CLOUDFLARE_ACCOUNT_ID"].strip(), os.environ["CLOUDFLARE_API_TOKEN"].strip()))
     if os.environ.get("CLOUDFLARE_ACCOUNT_ID_2", "").strip() and os.environ.get("CLOUDFLARE_API_TOKEN_2", "").strip():
         accs.append(("CF#2", os.environ["CLOUDFLARE_ACCOUNT_ID_2"].strip(), os.environ["CLOUDFLARE_API_TOKEN_2"].strip()))
+    if os.environ.get("CLOUDFLARE_ACCOUNT_ID_3", "").strip() and os.environ.get("CLOUDFLARE_API_TOKEN_3", "").strip():
+        accs.append(("CF#3", os.environ["CLOUDFLARE_ACCOUNT_ID_3"].strip(), os.environ["CLOUDFLARE_API_TOKEN_3"].strip()))
     return accs
 
 
@@ -108,7 +110,7 @@ def _call_flux2_klein(
     req = urllib.request.Request(
         url,
         data=body,
-        headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type, "User-Agent": "flickmind-bot/1.1"},
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type, "User-Agent": "flickmind-bot/3.0"},
         method="POST",
     )
     try:
@@ -129,7 +131,7 @@ def _call_flux1_fallback(acc_id: str, tok: str, prompt: str) -> bytes:
     req = urllib.request.Request(
         url,
         data=json.dumps({"prompt": prompt[:1000], "steps": 5}).encode("utf-8"),
-        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "User-Agent": "flickmind-bot/1.1"},
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "User-Agent": "flickmind-bot/3.0"},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=65) as resp:
@@ -142,29 +144,38 @@ def generate_face_locked_scenes(
     setting_bible: str,
     scenes: list[dict[str, Any]],
     art_dir: Path,
+    style_suffix: str | None = None,
 ) -> list[str]:
-    """Generate locked Hero + Side Character references, then render all 6 scenes with 3-tier HTTP 400 recovery."""
+    """Generate locked Hero + Side Character references, then render all 6 scenes with 3-tier recovery & 3-account CF failover."""
     art_dir.mkdir(parents=True, exist_ok=True)
     accounts = _get_cf_accounts()
     if not accounts:
         raise RuntimeError("CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN missing.")
 
+    active_style = (style_suffix or "").strip() or CINEMA_STYLE
     story_seed = random.randint(1000, 99999)
     active = 0
 
     def _run_with_account_fallback(fn_call):
         nonlocal active
+        retried_429_current = False
         while active < len(accounts):
             label, aid, tok = accounts[active]
             try:
                 return label, fn_call(aid, tok)
             except urllib.error.HTTPError as err:
                 if err.code == 429:
+                    if not retried_429_current:
+                        retried_429_current = True
+                        logger.warning("[%s] Transient 429 — waiting 3s before retry...", label)
+                        time.sleep(3.0)
+                        continue
                     logger.warning("[%s] 429 quota hit — switching backup account...", label)
                     active += 1
+                    retried_429_current = False
                 else:
                     raise
-        raise RuntimeError("All Cloudflare accounts exhausted (429).")
+        raise RuntimeError(f"All {len(accounts)} Cloudflare accounts exhausted (429).")
 
     def _generate_resilient(
         primary_prompt: str,
@@ -175,7 +186,6 @@ def generate_face_locked_scenes(
         ref_images: list[tuple[str, bytes]] | None = None,
         tag: str = "frame",
     ) -> tuple[str, bytes]:
-        # Tier 1: FLUX.2-klein with primary sanitized prompt (+ face-lock refs)
         try:
             return _run_with_account_fallback(
                 lambda aid, tok: _call_flux2_klein(aid, tok, primary_prompt, width=width, height=height, seed=seed, ref_images=ref_images)
@@ -183,7 +193,6 @@ def generate_face_locked_scenes(
         except Exception as exc1:
             logger.warning("[%s] Tier-1 FLUX.2 failed (%s) — retrying Tier-2 safe FLUX.2 prompt...", tag, exc1)
             time.sleep(1.0)
-        # Tier 2: FLUX.2-klein with guaranteed-safe prompt (still keeping face-lock refs!)
         try:
             return _run_with_account_fallback(
                 lambda aid, tok: _call_flux2_klein(aid, tok, safe_prompt, width=width, height=height, seed=seed + 100, ref_images=ref_images)
@@ -191,14 +200,13 @@ def generate_face_locked_scenes(
         except Exception as exc2:
             logger.warning("[%s] Tier-2 FLUX.2 failed (%s) — falling back to Tier-3 FLUX.1-schnell...", tag, exc2)
             time.sleep(1.0)
-        # Tier 3: FLUX.1-schnell guaranteed-safe cinematic still
         return _run_with_account_fallback(lambda aid, tok: _call_flux1_fallback(aid, tok, safe_prompt))
 
     # Step 1: Generate Hero Reference Portrait (input_image_0)
-    hero_prompt = f"Clean cinematic close-up portrait of {_clean_prompt(hero_desc)}, neutral dramatic movie lighting, {CINEMA_STYLE}"
+    hero_prompt = f"Clean cinematic close-up portrait of {_clean_prompt(hero_desc)}, neutral movie lighting, {active_style}"
     label, hero_bytes = _generate_resilient(
         primary_prompt=hero_prompt,
-        safe_prompt=SAFE_HERO_FALLBACK,
+        safe_prompt=f"{SAFE_HERO_FALLBACK}, {active_style}",
         width=768,
         height=1024,
         seed=story_seed,
@@ -210,10 +218,10 @@ def generate_face_locked_scenes(
     time.sleep(1.2)
 
     # Step 2: Generate Side Character Reference Portrait (input_image_1)
-    side_prompt = f"Clean cinematic close-up portrait of {_clean_prompt(side_desc)}, neutral dramatic movie lighting, {CINEMA_STYLE}"
+    side_prompt = f"Clean cinematic close-up portrait of {_clean_prompt(side_desc)}, neutral movie lighting, {active_style}"
     label, side_bytes = _generate_resilient(
         primary_prompt=side_prompt,
-        safe_prompt=SAFE_SIDE_FALLBACK,
+        safe_prompt=f"{SAFE_SIDE_FALLBACK}, {active_style}",
         width=768,
         height=1024,
         seed=story_seed + 1,
@@ -238,11 +246,11 @@ def generate_face_locked_scenes(
         scene_prompt = (
             f"{_clean_prompt(sc.get('scene_action', ''))}. "
             f"Setting: {clean_setting}. "
-            f"{ref_note} {CINEMA_STYLE}"
+            f"{ref_note} {active_style}"
         )
         safe_scene_prompt = (
-            f"Suspenseful cinematic thriller movie still, dramatic moment in a dimly lit modern hallway at night, "
-            f"{ref_note} {CINEMA_STYLE}"
+            f"Suspenseful cinematic thriller movie still, dramatic moment in {clean_setting or 'a modern architectural lobby'}, "
+            f"{ref_note} {active_style}"
         )
         fname = f"scene_{idx}.jpg"
         dest = art_dir / fname

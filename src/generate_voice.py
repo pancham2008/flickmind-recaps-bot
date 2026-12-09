@@ -1,4 +1,4 @@
-"""Energetic, crisp Movie-Recap narrator (BrianMultilingualNeural +2% fast pacing + studio EQ)."""
+"""Energetic, crisp Movie-Recap narrator with rotating anti-slop voice profiles & studio EQ."""
 
 from __future__ import annotations
 
@@ -40,10 +40,24 @@ async def _synth_once(text: str, voice: str, rate: str, pitch: str, out_mp3: Pat
     await edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch).save(str(out_mp3))
 
 
-def _synth_with_retry(text: str, out_mp3: Path) -> str:
+def _ordered_voices(preferred_voice: tuple[str, str, str] | None = None) -> list[tuple[str, str, str]]:
+    if not preferred_voice:
+        return list(RECAP_VOICES)
+    ordered = [preferred_voice]
+    for item in RECAP_VOICES:
+        if item[0] != preferred_voice[0]:
+            ordered.append(item)
+    return ordered
+
+
+def _synth_with_retry(
+    text: str,
+    out_mp3: Path,
+    preferred_voice: tuple[str, str, str] | None = None,
+) -> str:
     clean = _clean_tts_text(text)
     last_err: Exception | None = None
-    for idx, (v, r, p) in enumerate(RECAP_VOICES, start=1):
+    for idx, (v, r, p) in enumerate(_ordered_voices(preferred_voice), start=1):
         try:
             if idx > 1:
                 time.sleep(1.2)
@@ -56,18 +70,22 @@ def _synth_with_retry(text: str, out_mp3: Path) -> str:
     raise RuntimeError(f"Edge-TTS failed across all voices: {last_err}")
 
 
-def generate_recap_voiceover(segments: list[str], mp3_path: Path) -> dict[str, Any]:
+def generate_recap_voiceover(
+    segments: list[str],
+    mp3_path: Path,
+    preferred_voice: tuple[str, str, str] | None = None,
+) -> dict[str, Any]:
     mp3_path.parent.mkdir(parents=True, exist_ok=True)
     timings: list[dict[str, float]] = []
     with tempfile.TemporaryDirectory(prefix="recap_tts_") as td:
         tmp = Path(td)
         concat_lines: list[str] = []
         cursor = 0.0
-        used_voice = RECAP_VOICES[0][0]
+        used_voice = preferred_voice[0] if preferred_voice else RECAP_VOICES[0][0]
         for i, seg_text in enumerate(segments):
             p_mp3 = tmp / f"s_{i}.mp3"
             p_wav = tmp / f"s_{i}.wav"
-            used_voice = _synth_with_retry(seg_text, p_mp3)
+            used_voice = _synth_with_retry(seg_text, p_mp3, preferred_voice=preferred_voice)
             subprocess.run(
                 ["ffmpeg", "-y", "-i", str(p_mp3), "-af", "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_silence=0.05:start_threshold=-45dB,areverse", "-ar", "24000", "-ac", "1", str(p_wav)],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -93,4 +111,4 @@ def generate_recap_voiceover(segments: list[str], mp3_path: Path) -> dict[str, A
     total_sec = round(cursor + 0.8, 2)
     twist_start = timings[-1]["start"] if timings else max(1.0, total_sec - 5.0)
     logger.info("Synthesized recap voiceover (%s): %.1fs total", used_voice, total_sec)
-    return {"durationSec": total_sec, "twistStartSec": twist_start, "timings": timings}
+    return {"durationSec": total_sec, "twistStartSec": twist_start, "timings": timings, "voice": used_voice}

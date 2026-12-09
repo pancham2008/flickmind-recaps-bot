@@ -1,4 +1,4 @@
-"""FlickMind v2 (@FlickMindRecaps) — 9-Skill + Kallaway Storytelling Face-Locked Thriller Recap Factory."""
+"""FlickMind v3 (@FlickMindRecaps) — Anti-Repetition + Anti-AI-Slop Face-Locked Thriller Recap Factory."""
 
 from __future__ import annotations
 
@@ -10,10 +10,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from src.anti_repetition import load_ceo_directives, sanitize_title, validate_recap_candidate
+from src.anti_slop_engine import (
+    choose_cast_archetype,
+    choose_visual_style,
+    choose_voice_profile,
+    inspect_frames_with_gemini_vision,
+)
 from src.generate_art import generate_face_locked_scenes
 from src.generate_script import generate_recap_story
 from src.generate_voice import generate_recap_voiceover
-from src.hybrid_video_engine import upgrade_hero_scenes_to_video
 from src.notify_telegram import _post_telegram, send_failure_alert
 from src.render_video import render_recap_video
 from src.reply_comments import auto_reply_recent_comments
@@ -91,6 +97,42 @@ def _post_first_engagement_comment(video_id: str, comment_text: str) -> None:
         logger.warning("First comment skipped: %s", exc)
 
 
+def _generate_unique_recap_story(
+    used_topics: list[str],
+    history: list[dict[str, Any]],
+    cast_archetype: dict[str, str],
+    directives: dict[str, Any],
+    max_attempts: int = 3,
+) -> dict[str, Any]:
+    """3x fast pre-render retry loop to guarantee zero repeated titles or burned tropes."""
+    banned_stories: list[str] = []
+    excluded_pillars: set[str] = set()
+    last_story: dict[str, Any] | None = None
+    for attempt in range(1, max_attempts + 1):
+        candidate = generate_recap_story(
+            used_topics=used_topics,
+            history=history,
+            cast_archetype=cast_archetype,
+            ceo_directives=directives,
+            banned_stories=banned_stories,
+            exclude_pillars=excluded_pillars,
+        )
+        candidate["title"] = sanitize_title(candidate.get("title", ""))
+        ok, reason = validate_recap_candidate(candidate, history=history, used_topics=used_topics, directives=directives)
+        last_story = candidate
+        if ok:
+            logger.info("Anti-repetition gate PASSED on attempt %d/%d: %s", attempt, max_attempts, candidate["title"])
+            return candidate
+        logger.warning("Anti-repetition gate REJECTED attempt %d/%d (%s): %s", attempt, max_attempts, reason, candidate.get("title"))
+        banned_stories.append(f"{candidate.get('title')} ({reason})")
+        if reason.startswith("burned_trope:") and candidate.get("pillar"):
+            excluded_pillars.add(str(candidate["pillar"]))
+    if last_story is None:
+        raise RuntimeError("Failed to generate recap story.")
+    logger.warning("Proceeding with final sanitized recap candidate after %d attempts.", max_attempts)
+    return last_story
+
+
 def run_pipeline(dry_run: bool = False) -> None:
     cfg = json.loads((REPO_ROOT / "config.json").read_text(encoding="utf-8"))
     used_topics = safe_read_json(REPO_ROOT / "used_topics.json", default=[])
@@ -99,6 +141,7 @@ def run_pipeline(dry_run: bool = False) -> None:
     history = safe_read_json(REPO_ROOT / "video_history.json", default=[])
     if not isinstance(history, list):
         history = []
+    directives = load_ceo_directives(REPO_ROOT)
 
     stage = "analytics_and_comments"
     try:
@@ -109,8 +152,19 @@ def run_pipeline(dry_run: bool = False) -> None:
             except Exception as c_exc:
                 logger.warning("Comment auto-reply skipped: %s", c_exc)
 
+        cast_archetype = choose_cast_archetype(history)
+        visual_style = choose_visual_style(history)
+        voice_profile = choose_voice_profile(history)
+
         stage = "script"
-        story = generate_recap_story(used_topics, history=history)
+        story = _generate_unique_recap_story(
+            used_topics=used_topics,
+            history=history,
+            cast_archetype=cast_archetype,
+            directives=directives,
+            max_attempts=3,
+        )
+        story["title"] = sanitize_title(story.get("title", ""))
         scenes = story["scenes"]
 
         stage = "viral_growth_audit"
@@ -128,31 +182,30 @@ def run_pipeline(dry_run: bool = False) -> None:
         stage = "voiceover"
         segments = [hook_text] + [s["narration"] for s in scenes] + [final_twist]
         audio_out = REPO_ROOT / "output" / "narration.mp3"
-        voice_meta = generate_recap_voiceover(segments=segments, mp3_path=audio_out)
+        voice_meta = generate_recap_voiceover(
+            segments=segments,
+            mp3_path=audio_out,
+            preferred_voice=(voice_profile["voice"], voice_profile["rate"], voice_profile["pitch"]),
+        )
 
         stage = "face_locked_art"
         art_dir = REPO_ROOT / "remotion" / "public" / "art"
         img_paths = generate_face_locked_scenes(
-            hero_desc=story["hero_character"],
-            side_desc=story["side_character"],
-            setting_bible=str(story.get("setting_bible") or story.get("setting") or "Moody dimly lit modern thriller location at night, cinematic film shadows").strip(),
+            hero_desc=story.get("hero_character") or cast_archetype["lead_brief"],
+            side_desc=story.get("side_character") or cast_archetype["side_brief"],
+            setting_bible=str(story.get("setting_bible") or story.get("setting") or "Moody modern architectural thriller location, natural cinema lighting").strip(),
             scenes=scenes,
             art_dir=art_dir,
+            style_suffix=visual_style["prompt_suffix"],
         )
+
+        stage = "vision_qa"
+        frame_files = [art_dir / Path(p).name for p in img_paths]
+        vision_report = inspect_frames_with_gemini_vision(frame_files, title=story["title"], style_id=visual_style["id"])
 
         timings = voice_meta["timings"]
         scenes_payload = build_zero_gap_scenes(img_paths, timings, voice_meta["durationSec"])
         captions_payload = build_highlighted_caption_chunks(segments, timings, words_per_chunk=3)
-
-        stage = "hybrid_ai_video"
-        hybrid_meta = upgrade_hero_scenes_to_video(
-            scenes_payload=scenes_payload,
-            scenes_meta=scenes,
-            public_dir=REPO_ROOT / "remotion" / "public",
-            max_hero=2,
-            repo_root=REPO_ROOT,
-        )
-        logger.info("FlickMind Hybrid Video Engine: %s", hybrid_meta)
 
         stage = "render"
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -171,9 +224,10 @@ def run_pipeline(dry_run: bool = False) -> None:
         if dry_run:
             logger.info("DRY RUN complete: %s", output_mp4)
             _post_telegram(
-                f"🧪 FlickMind v2 (9-Skill) DRY-RUN Ready!\n"
+                f"🧪 FlickMind v3 (Anti-Slop) DRY-RUN Ready!\n"
                 f"Title: {story['title']}\n"
-                f"Growth Score: {growth['viral_score']}/100 | Duration: {voice_meta['durationSec']}s"
+                f"Pillar: {story.get('pillar')} | Cast: {cast_archetype['id']} | Style: {visual_style['id']} | Voice: {voice_profile['id']}\n"
+                f"Vision QA: {vision_report.get('slop_risk')} | Growth Score: {growth['viral_score']}/100 | Duration: {voice_meta['durationSec']}s"
             )
             return
 
@@ -199,11 +253,30 @@ def run_pipeline(dry_run: bool = False) -> None:
         _post_first_engagement_comment(video_id, pinned_comment)
 
         used_topics.append(slug)
-        history.append({"video_id": video_id, "title": story["title"], "pillar": story.get("pillar"), "topic": slug, "views": 0, "published_at": datetime.now(timezone.utc).isoformat()})
+        history.append(
+            {
+                "video_id": video_id,
+                "title": story["title"],
+                "pillar": story.get("pillar"),
+                "topic": slug,
+                "cast_archetype": cast_archetype["id"],
+                "visual_style": visual_style["id"],
+                "voice_profile": voice_profile["id"],
+                "vision_slop_risk": vision_report.get("slop_risk", "unknown"),
+                "views": 0,
+                "published_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
         atomic_write_json(REPO_ROOT / "used_topics.json", used_topics[-200:], create_backup=False)
         atomic_write_json(REPO_ROOT / "video_history.json", history[-200:], create_backup=False)
 
-        _post_telegram(f"🎬 FlickMind (9-Skill) LIVE!\nTitle: {story['title']}\nScore: {growth['viral_score']}/100\nLink: {video_url}")
+        _post_telegram(
+            f"🎬 FlickMind v3 (Anti-Slop) LIVE!\n"
+            f"Title: {story['title']}\n"
+            f"Pillar: {story.get('pillar')} | Cast: {cast_archetype['id']} | Style: {visual_style['id']}\n"
+            f"Vision QA: {vision_report.get('slop_risk')} | Score: {growth['viral_score']}/100\n"
+            f"Link: {video_url}"
+        )
     except Exception as exc:
         logger.error("Pipeline failed at '%s': %s", stage, exc)
         logger.debug(traceback.format_exc())

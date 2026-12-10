@@ -1,64 +1,50 @@
 {
-  "schema_version": "6.0.1-repetition-guard",
-  "updated_utc": "2026-12-09T11:01:12Z",
+  "schema_version": "6.1.0-antislop-bridge",
+  "updated_utc": "2026-12-10T11:01:10Z",
   "channel": "FlickMind",
-  "confidence": 0.5,
-  "confidence_reason": "very small sample (<3 videos)",
+  "confidence": 0.9,
+  "confidence_reason": "11 videos baseline",
   "latest_verdict": "NORMAL",
-  "latest_views": 36,
-  "avg_views": 498.0,
+  "slop_risk": "HIGH",
+  "latest_views": 20,
+  "avg_views": 48.7,
+  "banned_topics": [
+    "saves",
+    "observation"
+  ],
   "winner_hooks": [],
   "avoid_lessons": [
     "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱; What If Poore Sun Ki Power Ek Hi Jagah Focus Ho Jaaye? ☀️💥 | patterns: one observation saves, observation saves him",
-    "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱 | patterns: one observation saves, observation saves him"
+    "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱 | patterns: one observation saves, observation saves him",
+    "CEO Watchdog: Stop repeating overused terms (saves, observation) seen in >=3 of last 10 uploads.",
+    "CEO Watchdog: 3 near-duplicate title pairs detected — rotate pillar, hook structure & visual style."
   ],
+  "radar_hint": "¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
   "radar_opportunity": {
     "niche_label": "Movie Recaps & Plot Twist Breakdowns",
-    "recommended_angle": "STRICT DO-NOT-REPEAT BAN (One Observation Saves Him 😱 | patterns: one observation saves, observation saves him). ¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
+    "recommended_angle": "¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
     "top_outliers": [
       {
         "title": "¡El Duende Verde descubre que Spider-Man es Peter! #movie #recap #shorts",
-        "views": 1048029,
-        "views_per_hour": 6726.8,
-        "outlier_multiplier": 35.9,
+        "views": 1052102,
+        "views_per_hour": 5851.5,
+        "outlier_multiplier": 35.16,
         "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       },
       {
         "title": "¡Venom escapa fácilmente con Eddie de la persecución! #movie #recap #shorts",
-        "views": 692423,
-        "views_per_hour": 6520.0,
-        "outlier_multiplier": 23.72,
+        "views": 792574,
+        "views_per_hour": 6087.4,
+        "outlier_multiplier": 26.49,
         "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       }
     ],
     "originality_rule": "NEVER copy competitor script or visuals — create a 100% original angle inspired by this niche demand."
   },
-  "packaging_rules": {
-    "mobile_title_max_chars": 42,
-    "banned_vague_words": [
-      "amazing",
-      "incredible",
-      "insane",
-      "crazy",
-      "ultimate",
-      "secret",
-      "mindblowing"
-    ],
-    "single_biggest_fix": "FORMAT: Repeated title/template — Auto-Ban active"
-  },
-  "repetition_guard": {
-    "status": "CRITICAL",
-    "banned_titles": [
-      "One Observation Saves Him 😱"
-    ],
-    "avoid_patterns": [
-      "one observation saves",
-      "observation saves him"
-    ]
-  },
   "phase2_rules": [
     "Open with 0-2.5s Four-S curiosity hook",
     "Trigger visual punch-in at 3.0s and rehook at 20s",
-    "End with seamless loop or polarizing 1-line CTA"
+    "End with seamless loop or polarizing 1-line CTA",
+    "Rotate pillar, visual style, and voice every upload — zero consecutive repeats"
   ]
 }

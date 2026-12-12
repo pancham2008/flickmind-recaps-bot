@@ -1,13 +1,13 @@
 {
   "schema_version": "6.1.0-antislop-bridge",
-  "updated_utc": "2026-12-11T11:01:27Z",
+  "updated_utc": "2026-12-12T11:00:59Z",
   "channel": "FlickMind",
   "confidence": 0.9,
-  "confidence_reason": "12 videos baseline",
+  "confidence_reason": "13 videos baseline",
   "latest_verdict": "NORMAL",
   "slop_risk": "HIGH",
-  "latest_views": 16,
-  "avg_views": 47.9,
+  "latest_views": 9,
+  "avg_views": 45.5,
   "banned_topics": [
     "saves",
     "observation"
@@ -17,7 +17,8 @@
     "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱; What If Poore Sun Ki Power Ek Hi Jagah Focus Ho Jaaye? ☀️💥 | patterns: one observation saves, observation saves him",
     "AUTO-BAN REPEATED TITLES: Do NOT reuse One Observation Saves Him 😱 | patterns: one observation saves, observation saves him",
     "CEO Watchdog: Stop repeating overused terms (saves, observation) seen in >=3 of last 10 uploads.",
-    "CEO Watchdog: 3 near-duplicate title pairs detected — rotate pillar, hook structure & visual style."
+    "CEO Watchdog: 3 near-duplicate title pairs detected — rotate pillar, hook structure & visual style.",
+    "CEO Watchdog: Stop repeating overused terms (observation, saves) seen in >=3 of last 10 uploads."
   ],
   "radar_hint": "¡Este es el héroe más misterioso de Marvel! #movie #recap #shorts",
   "radar_opportunity": {
@@ -26,16 +27,16 @@
     "top_outliers": [
       {
         "title": "¡Este es el héroe más misterioso de Marvel! #movie #recap #shorts",
-        "views": 982077,
-        "views_per_hour": 8887.6,
-        "outlier_multiplier": 32.79,
+        "views": 1085464,
+        "views_per_hour": 8070.4,
+        "outlier_multiplier": 36.21,
         "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       },
       {
         "title": "¡Venom escapa fácilmente con Eddie de la persecución! #movie #recap #shorts",
-        "views": 932787,
-        "views_per_hour": 6049.2,
-        "outlier_multiplier": 31.15,
+        "views": 1019221,
+        "views_per_hour": 5719.5,
+        "outlier_multiplier": 34.0,
         "source_handle": "UChvNwa7erT2erDYA1DQF0WA"
       }
     ],
